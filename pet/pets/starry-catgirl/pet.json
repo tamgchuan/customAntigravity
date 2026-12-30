@@ -1,0 +1,13 @@
+{
+  "id": "starry-catgirl",
+  "displayName": "星夜猫娘",
+  "description": "蓝紫长发异色瞳星夜猫娘（动态版）",
+  "spriteVersionNumber": 3,
+  "themeColor": "#8B5CF6",
+  "spritesheetPath": "spritesheet.png",
+  "sounds": {
+    "ready": "sounds/ready.wav",
+    "needs_input": "sounds/needs_input.wav",
+    "blocked": "sounds/blocked.wav"
+  }
+}

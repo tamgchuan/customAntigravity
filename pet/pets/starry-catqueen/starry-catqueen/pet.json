@@ -1,0 +1,13 @@
+﻿{
+    "id":  "starry-catqueen",
+    "displayName":  "星夜猫女王",
+    "spriteVersionNumber":  3,
+    "spritesheetPath":  "spritesheet.png",
+    "description":  "星夜猫女王·庄重紫袍",
+    "sounds":  {
+                   "needs_input":  "sounds/needs_input.wav",
+                   "ready":  "sounds/ready.wav",
+                   "blocked":  "sounds/blocked.wav"
+               },
+    "themeColor":  "#D8B4FE"
+}

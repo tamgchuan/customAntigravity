@@ -1,0 +1,13 @@
+﻿{
+    "id":  "starry-kitten",
+    "displayName":  "星夜小猫",
+    "spriteVersionNumber":  3,
+    "spritesheetPath":  "spritesheet.png",
+    "description":  "深蓝紫星空毛色金色铃铛的星夜小猫（动态版）",
+    "sounds":  {
+                   "needs_input":  "sounds/needs_input.wav",
+                   "ready":  "sounds/ready.wav",
+                   "blocked":  "sounds/blocked.wav"
+               },
+    "themeColor":  "#93C5FD"
+}

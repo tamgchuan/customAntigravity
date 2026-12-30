@@ -1,0 +1,6 @@
+{
+  "name": "qoder-bridge",
+  "displayName": "Qoder Rules & Memory Bridge",
+  "version": "1.0.0",
+  "description": "Bridges Qoder global memory cards (C:\\Users\\EDY\\.qoder-cn\\memory) and D:\\work\\sk\\.qoder\\rules into Antigravity."
+}

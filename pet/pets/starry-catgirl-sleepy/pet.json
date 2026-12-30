@@ -1,0 +1,13 @@
+{
+  "id": "starry-catgirl-sleepy",
+  "displayName": "星夜猫娘·深夜版",
+  "description": "蓝紫长发异色瞳星夜猫娘·深夜安眠配色（动态版）",
+  "spriteVersionNumber": 3,
+  "themeColor": "#6366F1",
+  "spritesheetPath": "spritesheet.png",
+  "sounds": {
+    "ready": "sounds/ready.wav",
+    "needs_input": "sounds/needs_input.wav",
+    "blocked": "sounds/blocked.wav"
+  }
+}

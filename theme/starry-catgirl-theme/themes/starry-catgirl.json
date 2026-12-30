@@ -1,0 +1,51 @@
+{
+  "id": "starry-catgirl",
+  "label": "星夜猫娘 (Starry Catgirl)",
+  "mode": "dark",
+  "seeds": {
+    "background": "#121024",
+    "foreground": "#F3F0FF",
+    "primary": "#A78BFA",
+    "primaryForeground": "#121024",
+    "codeForeground": "#FDE68A",
+    "sidebar": "#181530",
+    "card": "#1E1B3A",
+    "homeGlow": "#8B5CF633",
+    "border": "#8B5CF633",
+    "cardBorder": "#A78BFA33",
+    "link": "#C4B5FD",
+    "success": "#34D399",
+    "warning": "#FBBF24",
+    "error": "#FB7185"
+  },
+  "syntax": {
+    "comment": "#6B7280",
+    "punctuation": "#C4B5FD",
+    "property": "#93C5FD",
+    "deleted": "#FB7185",
+    "inserted": "#34D399",
+    "tag": "#FB7185",
+    "constant": "#FDE68A",
+    "number": "#FDE68A",
+    "string": "#A5F3FC",
+    "attrName": "#C4B5FD",
+    "builtin": "#67E8F9",
+    "operator": "#E9D5FF",
+    "variable": "#F3F0FF",
+    "attrValue": "#A5F3FC",
+    "keyword": "#C084FC",
+    "function": "#A78BFA",
+    "className": "#93C5FD",
+    "regex": "#FDE68A"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/starry-catgirl.jpg",
+      "opacity": 0.55
+    },
+    "chat": {
+      "src": "assets/starry-catgirl.jpg",
+      "opacity": 0.14
+    }
+  }
+}

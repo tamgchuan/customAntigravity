@@ -1,0 +1,13 @@
+﻿{
+    "id":  "starry-puppy",
+    "displayName":  "星夜小狗",
+    "spriteVersionNumber":  3,
+    "spritesheetPath":  "spritesheet.png",
+    "description":  "浅紫蓝星空毛色星夜领巾的星夜小狗（动态版）",
+    "sounds":  {
+                   "needs_input":  "sounds/needs_input.wav",
+                   "ready":  "sounds/ready.wav",
+                   "blocked":  "sounds/blocked.wav"
+               },
+    "themeColor":  "#A5B4FC"
+}
