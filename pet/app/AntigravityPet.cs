@@ -1788,7 +1788,7 @@ namespace AntigravityPet
                     _effortBadgeText.Text = label;
                     _effortBadgeText.Foreground = new SolidColorBrush(labelColor);
                     _effortBadge.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Color = glow, Opacity = effort == "max" ? 0.9 : (effort == "high" ? 0.55 : 0.3) };
-                    _effortBadge.Visibility = IsVisible ? Visibility.Visible : Visibility.Collapsed;
+                    _effortBadge.Visibility = Visibility.Collapsed; // 用户要求移除思考强度徽章
                 }
                 catch { }
             }));
@@ -2341,7 +2341,7 @@ namespace AntigravityPet
             _overlayDriftUp = driftUp;
             _overlayBorder.Opacity = 0.0;
             _overlayTranslate.Y = 0.0;
-            _overlayBorder.Visibility = Visibility.Visible;
+            _overlayBorder.Visibility = Visibility.Collapsed; // 用户要求移除月亮状态小框
         }
 
         private void TriggerDizzyEffect(double durationSec)
