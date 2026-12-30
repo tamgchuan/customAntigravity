@@ -1,6 +1,6 @@
 # Antigravity 星夜猫娘自定义配置套件
 
-> 新电脑 / 全新 Antigravity，**克隆本仓库跑一条命令**，即可完整复制整套自定义配置：模型感知桌宠（5 套皮肤）、星夜猫娘 UI 主题、FlClash 自动选节点启动器、GLM-5.3 接入模板。
+> 新电脑 / 全新 Antigravity，**克隆本仓库跑一条命令**，即可完整复制整套自定义配置：模型感知桌宠（4 套皮肤）、星夜猫娘 UI 主题、FlClash 自动选节点启动器、GLM-5.3 接入模板。
 
 [![Windows](https://img.shields.io/badge/platform-Windows-blue)]() [![Antigravity](https://img.shields.io/badge/for-Antigravity-8b5cf6)]()
 
@@ -8,7 +8,7 @@
 
 | 模块 | 内容 | 依赖插件 / 来源 |
 | --- | --- | --- |
-| 🐾 模型感知桌宠 | 魔改版 `AntigravityPet`：主宠（星夜猫娘/猫女王）随规划模型切换；执行模型干活时牵出伴生小宠（星夜柴犬 GLM-5.3 / 星夜小猫 Helium）+ 贝塞尔牵引绳 + 头顶云朵气泡实时显示任务；自由活动、碰到编辑器自动吸附右上角、编辑器最小化桌宠常驻 | 基于开源 [antigravity-pet](https://github.com/Wlaeg/antigravity-pet) 魔改，源码+皮肤+音效全在本仓库 `pet/` |
+| 🐾 模型感知桌宠 | 魔改版 `AntigravityPet`：默认主宠星夜猫娘（含深夜版）；执行模型干活时牵出伴生小宠（GLM-5.3 → 星夜柴犬、Helium → 星夜小猫）+ 贝塞尔牵引绳 + 头顶云朵气泡实时显示任务；自由活动、碰到编辑器自动吸附右上角、编辑器最小化桌宠常驻 | 基于开源 [antigravity-pet](https://github.com/Wlaeg/antigravity-pet) 魔改，源码+皮肤+音效全在本仓库 `pet/` |
 | 📊 用量窗口 | 右键桌宠「📊 用量」查看 Token 用量 / 缓存命中 / 花费（星夜紫自绘界面） | 依赖 [agy-usage](https://github.com/ahmetdotsh/agy-usage) 插件（`install.ps1` 自动装，需 Node.js） |
 | 🎨 UI 主题 | 星夜猫娘暗紫主题 + Home/Chat 壁纸 | 本仓库自带 `theme/`，独立主题插件 |
 | 🌐 VPN 自动选节点 | FlClash 启动器：启动前自动选出验证过 Gemini 的最快节点，运行期断线无感自愈 | 本仓库自带 `proxy/`，需 [FlClash](docs/vpn-setup.md) + 自备订阅 |
@@ -32,7 +32,7 @@ cd customAntigravity
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-脚本会自动完成：克隆缺失插件 → 部署魔改桌宠与 5 套皮肤 → 安装主题 → 部署代理启动器并创建桌面快捷方式「Antigravity (星夜猫娘)」→ 编译启动桌宠并应用默认设置。
+脚本会自动完成：克隆缺失插件 → 部署魔改桌宠与 4 套皮肤 → 安装主题 → 部署代理启动器并创建桌面快捷方式「Antigravity (星夜猫娘)」→ 编译启动桌宠并应用默认设置。
 
 可选开关：
 
@@ -61,11 +61,11 @@ customAntigravity/
 ├── restore.ps1                  # 旧入口，转发到 install.ps1
 ├── pet/
 │   ├── app/                     # 魔改桌宠源码 + 预编译 exe + build.ps1
-│   └── pets/                    # 5 套皮肤（猫娘/猫娘·深夜/猫女王/小猫/柴犬）
+│   └── pets/                    # 4 套皮肤（猫娘/猫娘·深夜/小猫/柴犬，均含多动作雪碧图）
 ├── theme/starry-catgirl-theme/  # 星夜猫娘 UI 主题插件（含壁纸）
 ├── proxy/                       # FlClash 自动选节点启动器（vbs + ps1 + 图标）
 ├── byom/glm-5.3-config.template.json  # GLM-5.3 网关配置模板（脱敏，无 Key）
-├── assets/characters/           # 4 个角色的原始设计图
+├── assets/characters/           # 3 个角色的原始设计图（含多套动作原图）
 ├── scripts/                     # 皮肤/音效/图标生成脚本（重新生成用）
 └── docs/
     ├── vpn-setup.md             # VPN 安装、端口设置、节点选择与自愈机制详解

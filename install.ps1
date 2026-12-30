@@ -2,7 +2,7 @@
   install.ps1 —— Antigravity 星夜猫娘自定义配置一键同步
   用途：新电脑 / 全新 Antigravity，克隆本仓库后运行一次，即可完整复制所有自定义配置：
     1. 自动安装缺失的依赖插件（antigravity-pet / usage，git clone）
-    2. 部署魔改桌宠源码 + 预编译 exe + 5 套皮肤
+    2. 部署魔改桌宠源码 + 预编译 exe + 4 套皮肤
     3. 安装星夜猫娘 UI 主题插件
     4. 安装 FlClash 自动选节点启动器并创建桌面快捷方式（-NoProxy 可跳过）
     5. 重新编译（-SkipCompile 可跳过，直接用仓库预编译 exe）并启动桌宠、下发默认配置
@@ -61,7 +61,7 @@ if (-not $SkipPluginInstall) {
     }
 }
 
-# ---------- 2. 部署魔改桌宠与 5 套皮肤 ----------
+# ---------- 2. 部署魔改桌宠与 4 套皮肤 ----------
 Say '[2/6] 部署魔改桌宠与皮肤...'
 if (-not (Test-Path $Arc\pet\app\AntigravityPet.cs)) { throw "仓库不完整：缺少 pet\app\AntigravityPet.cs" }
 New-Item -ItemType Directory -Force -Path $PetApp, $PetPets | Out-Null

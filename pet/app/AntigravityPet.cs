@@ -1711,11 +1711,8 @@ namespace AntigravityPet
                 }
                 else if (_config.AutoSwitchByModel)
                 {
-                    // 主管模型：neon -> 猫娘，carbon -> 猫女王；小宠延迟 6 秒收起防频繁闪烁
-                    string targetSkin = "";
-                    if (m.Contains("neon")) targetSkin = "starry-catgirl";
-                    else if (m.Contains("carbon")) targetSkin = "starry-catqueen";
-                    if (!string.IsNullOrEmpty(targetSkin) && _config.Skin != targetSkin) SwitchSkin(targetSkin);
+                    // 其它所有模型统一用星夜猫娘（深夜版也保留）；小宠延迟 6 秒收起防频繁闪烁
+                    if (_config.Skin != "starry-catgirl" && _config.Skin != "starry-catgirl-sleepy") SwitchSkin("starry-catgirl");
                     if (_companionSkin.Length > 0 && (nowUtc - _executorSeenAtUtc).TotalSeconds > 6) HideCompanion();
                 }
             }
