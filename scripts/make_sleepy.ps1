@@ -1,7 +1,7 @@
 ﻿# 星夜猫娘·深夜版：夜色滤镜雪碧图 + 音效复制
 Add-Type -AssemblyName System.Drawing
-$srcDir = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl"
-$dstDir = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl-sleepy"
+$srcDir = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl'
+$dstDir = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl-sleepy'
 New-Item -ItemType Directory -Force -Path $dstDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dstDir "sounds") | Out-Null
 

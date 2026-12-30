@@ -1,7 +1,7 @@
 ﻿# 2D 透明桌宠 v3：先转 32bppArgb 再抠除（修复 alpha 丢失）
 Add-Type -AssemblyName System.Drawing
-$src = "C:\Users\EDY\.gemini\antigravity\brain\353a885f-c933-497f-97db-b1b88f0c72c1\chibi_catgirl_pet_white_1798538779728.jpg"
-$dst = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png"
+$src = Join-Path $PSScriptRoot '..\assets\characters\starry-catgirl.jpg'   # 角色原始设计图（随仓库分发）
+$dst = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png'
 New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
 
 # 1) 先把 jpg 复制到全新的 32bppArgb 位图（关键：否则 alpha 修改会被丢弃）

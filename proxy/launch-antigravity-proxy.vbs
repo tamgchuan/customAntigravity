@@ -3,11 +3,13 @@ Option Explicit
 Const PROXY_URL = "http://127.0.0.1:7890"
 Const NO_PROXY_LIST = "localhost,127.0.0.1,::1"
 Const BYPASS_LIST = "localhost;127.0.0.1;::1"
-Const EXE_PATH = "C:\Users\EDY\AppData\Local\Programs\antigravity\Antigravity.exe"
-Const PS_SCRIPT = "C:\Users\EDY\.gemini\antigravity\ensure-flclash-gemini.ps1"
-
 Dim sh, env, extraArgs, i, arg, forceRestart, cmd, rc
+Dim EXE_PATH, PS_SCRIPT
 Set sh = CreateObject("WScript.Shell")
+
+' Resolve paths dynamically so this launcher works for any user/machine
+EXE_PATH = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe")
+PS_SCRIPT = sh.ExpandEnvironmentStrings("%USERPROFILE%\.gemini\antigravity\ensure-flclash-gemini.ps1")
 
 ' 0. Parse arguments (support --restart / -restart to force cold restart)
 extraArgs = ""

@@ -1,7 +1,7 @@
 ﻿# 星光提示音合成器：三只 .wav（音乐盒风格）
 Add-Type -AssemblyName System.Drawing
 
-$outDir = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\sounds"
+$outDir = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\sounds'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 $rate = 44100

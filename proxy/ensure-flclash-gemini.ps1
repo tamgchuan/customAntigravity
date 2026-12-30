@@ -45,16 +45,16 @@ $ProxyPort     = 7890
 $ProxyUrl      = "http://$ProxyHost`:$ProxyPort"
 $ControllerUrl = 'http://127.0.0.1:9090'
 $FlClashExe    = 'C:\Program Files\FlClash\FlClash.exe'
-$ClashCfgPath     = 'C:\Users\EDY\AppData\Roaming\com.follow\clash\config.yaml'
-$ClashProfilesDir = 'C:\Users\EDY\AppData\Roaming\com.follow\clash\profiles'
-$ClashPrefsPath   = 'C:\Users\EDY\AppData\Roaming\com.follow\clash\shared_preferences.json'
-$ClashPrefsBackup = 'C:\Users\EDY\.gemini\antigravity\flclash-prefs.bak'
+$ClashCfgPath     = Join-Path $env:APPDATA 'com.follow\clash\config.yaml'
+$ClashProfilesDir = Join-Path $env:APPDATA 'com.follow\clash\profiles'
+$ClashPrefsPath   = Join-Path $env:APPDATA 'com.follow\clash\shared_preferences.json'
+$ClashPrefsBackup = Join-Path $env:USERPROFILE '.gemini\antigravity\flclash-prefs.bak'
 $ProfileFailoverCooldownSec = 300
 $script:LastProfileFailoverTime = [datetime]::MinValue
-$LogFile       = 'C:\Users\EDY\.gemini\antigravity\flclash-gemini.log'
-$PidFile       = 'C:\Users\EDY\.gemini\antigravity\flclash-gemini-watch.pid'
-$BlacklistFile = 'C:\Users\EDY\.gemini\antigravity\flclash-gemini-blacklist.json'
-$LsLogFile     = 'C:\Users\EDY\AppData\Roaming\Antigravity\logs\language_server.log'
+$LogFile       = Join-Path $env:USERPROFILE '.gemini\antigravity\flclash-gemini.log'
+$PidFile       = Join-Path $env:USERPROFILE '.gemini\antigravity\flclash-gemini-watch.pid'
+$BlacklistFile = Join-Path $env:USERPROFILE '.gemini\antigravity\flclash-gemini-blacklist.json'
+$LsLogFile     = Join-Path $env:APPDATA 'Antigravity\logs\language_server.log'
 $WatchTickSec  = 5
 $LocationBlockBlacklistMin   = 1440
 $NetErrorBlacklistMin        = 10
@@ -125,7 +125,7 @@ function Start-StartupUi {
             Add-Type -AssemblyName PresentationCore
             Add-Type -AssemblyName WindowsBase
 
-            $imgPath = 'C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png'
+            $imgPath = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png'
 
             $win = New-Object System.Windows.Window
             $win.Width = 320

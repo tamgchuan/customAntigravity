@@ -1,0 +1,77 @@
+{
+  "data": {
+    "antigravity": {
+      "exposeTierAliases": false,
+      "modelPrefix": "",
+      "settingsPath": ""
+    },
+    "guardrails": {
+      "maxRequestsPerMinute": 120,
+      "maxConcurrent": 12,
+      "breakerFailureLimit": 5,
+      "breakerCooldownSec": 30,
+      "maxRetries": 1
+    },
+    "providers": [
+      {
+        "id": "openai",
+        "name": "zhipu-glm",
+        "enabled": true,
+        "api": "openai-compatible",
+        "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4",
+        "auth": "bearer",
+        "apiKey": "",
+        "source": "manual",
+        "models": [
+          {
+            "id": "glm-5.3",
+            "alias": "glm-5.3",
+            "name": "glm-5.3",
+            "enabled": true,
+            "inputs": ["text"],
+            "reasoning": true,
+            "thinking": {
+              "mode": "enabled",
+              "efforts": ["low", "high", "max"],
+              "defaultLevel": "high"
+            },
+            "contextWindow": 200000,
+            "maxTokens": 32768,
+            "defaultMaxOut": 16384,
+            "supportsTools": true
+          }
+        ]
+      }
+    ],
+    "routing": {
+      "defaultModel": "",
+      "tierMap": {
+        "flash": "",
+        "flash_lite": "",
+        "pro": ""
+      },
+      "subagentRoutingEnabled": true,
+      "backgroundGuard": true,
+      "backgroundModel": "",
+      "backgroundEffort": "minimal",
+      "multimodalAutoRoute": true,
+      "multimodalModel": "",
+      "fallbackEnabled": true,
+      "fallbackOrder": [],
+      "promptCacheControl": true
+    },
+    "schemaVersion": 1,
+    "server": {
+      "host": "127.0.0.1",
+      "logPrompts": false,
+      "port": 24180,
+      "readTimeoutSec": 60,
+      "upstreamTimeoutSec": 300,
+      "writeTimeoutSec": 600
+    },
+    "update": {
+      "mode": "notify",
+      "checkIntervalHours": 6
+    }
+  }
+}

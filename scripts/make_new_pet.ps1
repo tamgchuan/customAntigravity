@@ -70,7 +70,7 @@ public static class PetImgV2 {
 "@ -ReferencedAssemblies System.Drawing -ErrorAction Stop
 }
 
-$petDir = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\$Id"
+$petDir = Join-Path $env:USERPROFILE ".gemini\config\plugins\antigravity-pet\pets\$Id"
 New-Item -ItemType Directory -Force -Path "$petDir\sounds" | Out-Null
 
 # ---------- 1) 抠白底 -> idle.png（BFS 边缘连通域，保护体内白毛） ----------

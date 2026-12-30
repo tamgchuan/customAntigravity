@@ -1,7 +1,7 @@
 ﻿# 星夜猫娘 8x11 动画雪碧图生成器（1536x2288, 192x208/格）
 Add-Type -AssemblyName System.Drawing
-$src = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png"
-$dst = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\spritesheet.png"
+$src = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png'
+$dst = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\spritesheet.png'
 
 $CW = 192; $CH = 208; $COLS = 8; $ROWS = 11
 $img = [System.Drawing.Bitmap]::FromFile($src)

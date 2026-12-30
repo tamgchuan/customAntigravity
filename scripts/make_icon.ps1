@@ -1,9 +1,9 @@
 ﻿# 猫娘 PNG -> 256x256 多尺寸 ICO -> 替换桌面快捷方式图标
 Add-Type -AssemblyName System.Drawing
 
-$srcPng = "C:\Users\EDY\.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png"
-$icoPath = "C:\Users\EDY\.gemini\antigravity\starry-catgirl.ico"
-$lnkPath = "C:\Users\EDY\Desktop\Antigravity-withProxy.lnk"
+$srcPng  = Join-Path $env:USERPROFILE '.gemini\config\plugins\antigravity-pet\pets\starry-catgirl\idle.png'
+$icoPath = Join-Path $env:USERPROFILE '.gemini\antigravity\starry-catgirl.ico'
+$lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Antigravity (星夜猫娘).lnk'
 
 # 1) 生成 256x256 干净位图（保持透明）
 $src = [System.Drawing.Bitmap]::FromFile($srcPng)

@@ -1,44 +1,80 @@
-# 星夜猫娘自定义配置归档
+# Antigravity 星夜猫娘自定义配置套件
 
-> 目的：Antigravity 或 antigravity-pet 插件更新后，自定义内容不丢失，一键恢复。
-> 归档时间：2026-12-29
+> 新电脑 / 全新 Antigravity，**克隆本仓库跑一条命令**，即可完整复制整套自定义配置：模型感知桌宠（5 套皮肤）、星夜猫娘 UI 主题、FlClash 自动选节点启动器、GLM-5.3 接入模板。
 
-## 内容清单
+[![Windows](https://img.shields.io/badge/platform-Windows-blue)]() [![Antigravity](https://img.shields.io/badge/for-Antigravity-8b5cf6)]()
 
-| 目录 | 内容 | 恢复到哪里 |
+## ✨ 包含内容与依赖插件
+
+| 模块 | 内容 | 依赖插件 / 来源 |
 | --- | --- | --- |
-| `pet/app/` | `AntigravityPet.cs`（定制源码）、`AntigravityPet.exe`、`build.ps1` | `~\.gemini\config\plugins\antigravity-pet\app\` |
-| `pet/pets/starry-catgirl/` | 主皮肤：`pet.json`、`idle.png`、`spritesheet.png`（8×11 动画：呼吸/眨眼/走路/挥手/跳跃/敲全息键盘/庆祝金星等）、`sounds/*.wav`（星光八音盒提示音×3） | `~\.gemini\config\plugins\antigravity-pet\pets\` |
-| `pet/pets/starry-catgirl-sleepy/` | 深夜版皮肤（夜色滤镜配色） | 同上 |
-| `plugins/qoder-bridge/` | 规则桥接插件（把全局记忆与 SK 规则路由进 Antigravity） | `~\.gemini\config\plugins\qoder-bridge\` |
-| `memory/` | 全局记忆卡副本（ops-environment.md 已脱敏，不含凭据） | `C:\Users\EDY\.qoder-cn\memory\`（仅目标不存在时恢复） |
-| `proxy/` | `ensure-flclash-gemini.ps1`（含猫娘启动弹窗）、`launch-antigravity-proxy.vbs`、`starry-catgirl.ico` | `~\.gemini\antigravity\` |
-| `theme/starry-catgirl-theme/` | 星夜猫娘 UI 主题插件（暗色星夜紫，含 Home/Chat 壁纸） | `~\.gemini\config\plugins\starry-catgirl-theme\` |
-| `scripts/` | 各资源生成脚本（可重新生成皮肤/音效/图标） | 仅供参考，不需复制 |
-| `MANIFEST.json` | 5 大模块结构化清单（依赖/启动/验证方式） | — |
-| `AGENT_HANDOFF.md` | 下一个 Agent 交接手册（全链路+坑位备忘） | — |
-| `restore.ps1` | 一键恢复脚本 | — |
+| 🐾 模型感知桌宠 | 魔改版 `AntigravityPet`：主宠（星夜猫娘/猫女王）随规划模型切换；执行模型干活时牵出伴生小宠（星夜柴犬 GLM-5.3 / 星夜小猫 Helium）+ 贝塞尔牵引绳 + 头顶云朵气泡实时显示任务；自由活动、碰到编辑器自动吸附右上角、编辑器最小化桌宠常驻 | 基于开源 [antigravity-pet](https://github.com/Wlaeg/antigravity-pet) 魔改，源码+皮肤+音效全在本仓库 `pet/` |
+| 📊 用量窗口 | 右键桌宠「📊 用量」查看 Token 用量 / 缓存命中 / 花费（星夜紫自绘界面） | 依赖 [agy-usage](https://github.com/ahmetdotsh/agy-usage) 插件（`install.ps1` 自动装，需 Node.js） |
+| 🎨 UI 主题 | 星夜猫娘暗紫主题 + Home/Chat 壁纸 | 本仓库自带 `theme/`，独立主题插件 |
+| 🌐 VPN 自动选节点 | FlClash 启动器：启动前自动选出验证过 Gemini 的最快节点，运行期断线无感自愈 | 本仓库自带 `proxy/`，需 [FlClash](docs/vpn-setup.md) + 自备订阅 |
+| 🤖 GLM-5.3 接入 | 智谱 GLM-5.3 经本地 BYOM 网关接入 Antigravity（含思考档位） | 依赖 [agy-byom](https://github.com/minhdevtry/agy-byom) 插件，配置模板 `byom/` |
+| 🖼️ 原始设计图 & 生成脚本 | 4 个角色的原始设计图、皮肤/音效/图标生成脚本 | `assets/characters/`、`scripts/` |
 
-## 定制功能清单（都写死在 `AntigravityPet.cs` 里）
+`install.ps1` 会自动克隆缺失的依赖插件（antigravity-pet、agy-usage），agy-byom 需按 [docs/glm-setup.md](docs/glm-setup.md) 安装（涉及你的 API Key）。
 
-1. **双击宠物** = 唤起 Antigravity 主窗口（不再是快捷输入框；快捷派活仍可从右键菜单外用 Win+Alt+P 快捷键打开）。
-2. **窗口跟随**（默认开启）：宠物贴着 Antigravity 窗口右上角 —— 普通窗口时贴右上外侧；最大化时贴右上内侧（标题栏按钮下方）；窗口最小化/关闭时宠物原地独立展示；已关闭乱跑。
-3. **右键菜单精简**：仅保留 状态、📊 用量、⚙ 设置、🚪 退出桌宠。
-4. **📊 用量窗口**：星夜紫自绘窗口（460×500，数据来自 Usage 插件的 usage_reader.mjs，需 Node.js）。展示当前会话：汇总 5 项（已处理 Token / 缓存输入+命中率徽章 / 未缓存输入 / 输出 / 缓存节省）+ 按类型分布分段条 + 模型明细列表。
-5. **开机自启**（`AutoStartOnBoot`）、**星光提示音**（`SoundAlert`）默认开启。
+## 🚀 快速开始（Windows）
 
-## 更新后如何恢复
+### 1. 前置准备
+
+- **VPN（走启动器才需要）**：安装 [FlClash](https://github.com/chen08209/FlClash/releases) → 导入含日/新/美/台节点的订阅 → 确认混合端口 `7890`、外部控制 `9090`。详细图文：[docs/vpn-setup.md](docs/vpn-setup.md)
+- **Node.js**（桌宠用量窗口需要）：https://nodejs.org
+
+### 2. 一键同步配置
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\Users\EDY\.gemini\custom-archive\restore.ps1
+git clone https://github.com/tamgchuan/customAntigravity.git
+cd customAntigravity
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-恢复后：
-- 主题需手动应用一次：Antigravity 设置 → Themes → 星夜猫娘 → Apply
-- 桌面快捷方式图标若被重置：右键 `Antigravity-withProxy` → 属性 → 更改图标 → `C:\Users\EDY\.gemini\antigravity\starry-catgirl.ico`
+脚本会自动完成：克隆缺失插件 → 部署魔改桌宠与 5 套皮肤 → 安装主题 → 部署代理启动器并创建桌面快捷方式「Antigravity (星夜猫娘)」→ 编译启动桌宠并应用默认设置。
 
-## 注意
+可选开关：
 
-- 恢复脚本会停止并重新编译、重启桌宠，运行前请保存手头工作。
-- `restore.ps1` 里写死了用户目录 `C:\Users\EDY\`，换机器需自行调整路径。
-- 归档的 `AntigravityPet.cs` 与 `AntigravityPet.exe` 是同一版本，理论上直接复制 exe 也能用；但插件更新可能带新配置字段，建议总是走"复制源码 → csc 重编译"路径（restore.ps1 已如此处理）。
+| 开关 | 作用 |
+| --- | --- |
+| `-NoProxy` | 跳过启动器/快捷方式（自己开 Antigravity，不走代理链路） |
+| `-SkipCompile` | 跳过重编译，直接用仓库预编译 `AntigravityPet.exe` |
+| `-SkipPluginInstall` | 跳过依赖插件自动克隆（本机已装好） |
+
+### 3. 启用主题
+
+Antigravity 设置 → Themes → **星夜猫娘** → Apply（只需一次）。
+
+之后日常使用：双击桌面快捷方式「**Antigravity (星夜猫娘)**」启动（自动选节点 + 唤醒桌宠）。
+
+### 4. 接入 GLM-5.3 模型（可选）
+
+配置好后模型选择器会出现 `glm-5.3 (Low/High/Max)`，切换干活时桌宠会牵出星夜柴犬 🐶。
+完整流程：[docs/glm-setup.md](docs/glm-setup.md)
+
+## 📁 目录结构
+
+```
+customAntigravity/
+├── install.ps1                  # 一键同步脚本（新电脑跑这个）
+├── restore.ps1                  # 旧入口，转发到 install.ps1
+├── pet/
+│   ├── app/                     # 魔改桌宠源码 + 预编译 exe + build.ps1
+│   └── pets/                    # 5 套皮肤（猫娘/猫娘·深夜/猫女王/小猫/柴犬）
+├── theme/starry-catgirl-theme/  # 星夜猫娘 UI 主题插件（含壁纸）
+├── proxy/                       # FlClash 自动选节点启动器（vbs + ps1 + 图标）
+├── byom/glm-5.3-config.template.json  # GLM-5.3 网关配置模板（脱敏，无 Key）
+├── assets/characters/           # 4 个角色的原始设计图
+├── scripts/                     # 皮肤/音效/图标生成脚本（重新生成用）
+└── docs/
+    ├── vpn-setup.md             # VPN 安装、端口设置、节点选择与自愈机制详解
+    └── glm-setup.md             # GLM-5.3 接入流程（agy-byom 网关）
+```
+
+## ⚠️ 注意事项
+
+- Windows 10/11 + .NET Framework 4.x（系统自带）；无 csc 编译环境时自动改用仓库预编译 exe；
+- 本仓库**不含任何账号凭据 / API Key / 订阅链接**（配置模板已脱敏），每人需自备 FlClash 订阅与智谱 API Key；
+- 更新本仓库定制后，重跑 `install.ps1` 即可覆盖同步；
+- 桌宠控制接口 `http://127.0.0.1:47821`，右键桌宠可见「状态 / 📊 用量 / ⚙ 设置 / 🚪 退出」。
