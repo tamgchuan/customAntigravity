@@ -1,11 +1,13 @@
 ﻿<#
-  install.ps1 —— Antigravity 星夜猫娘自定义配置一键同步
+  install.ps1 —— Antigravity 星夜猫娘自定义配置一键同步（完全自包含）
   用途：新电脑 / 全新 Antigravity，克隆本仓库后运行一次，即可完整复制所有自定义配置：
-    1. 自动安装缺失的依赖插件（antigravity-pet / usage，git clone）
-    2. 部署魔改桌宠源码 + 预编译 exe + 4 套皮肤
+    1. 安装 usage（用量）插件（直接使用本仓库 usage\ 目录，无需联网克隆第三方仓库）
+    2. 部署魔改 antigravity-pet 插件完整目录（源码 + 预编译 exe + 全套皮肤 + skills/sidecars/ui）
     3. 安装星夜猫娘 UI 主题插件
     4. 安装 FlClash 自动选节点启动器并创建桌面快捷方式（-NoProxy 可跳过）
     5. 重新编译（-SkipCompile 可跳过，直接用仓库预编译 exe）并启动桌宠、下发默认配置
+  说明：本仓库 100% 自包含，所有插件、源码、编译产物、皮肤全部内置于仓库内，
+        不依赖任何第三方 GitHub 仓库（原版仓库下架也不受影响）。
   用法：
     powershell -ExecutionPolicy Bypass -File .\install.ps1
   可选开关：
@@ -34,40 +36,21 @@ $ThemeDst   = Join-Path $CfgPlugins 'starry-catgirl-theme'
 
 function Say($msg, $color = 'Cyan') { Write-Host $msg -ForegroundColor $color }
 
-# ---------- 0. 预检：git 是否可用（用于自动补装依赖插件） ----------
-$hasGit = $false
-try { git --version *> $null; if ($LASTEXITCODE -eq 0) { $hasGit = $true } } catch {}
-
-# ---------- 1. 自动补装缺失的依赖插件（全新 Antigravity 电脑适用） ----------
+# ---------- 1. 安装 usage（用量）插件（直接用本仓库自带的完整目录） ----------
 if (-not $SkipPluginInstall) {
-    if (-not (Test-Path (Join-Path $PetPlugin 'plugin.json'))) {
-        if ($hasGit) {
-            Say '[1/6] 未检测到 antigravity-pet 插件，正在从 GitHub 克隆...'
-            New-Item -ItemType Directory -Force -Path $CfgPlugins | Out-Null
-            git clone --depth 1 https://github.com/Wlaeg/antigravity-pet.git $PetPlugin
-            if ($LASTEXITCODE -ne 0) { Say '  ! 克隆失败，请手动安装：https://github.com/Wlaeg/antigravity-pet' 'Yellow' }
-        } else {
-            Say '  ! 本机无 git 且缺少 antigravity-pet 插件，请手动安装：https://github.com/Wlaeg/antigravity-pet' 'Yellow'
-        }
-    }
-    if (-not (Test-Path (Join-Path $UsageDir 'plugin.json'))) {
-        if ($hasGit) {
-            Say '[1/6] 未检测到 usage 插件（桌宠「📊 用量」窗口依赖），正在从 GitHub 克隆...'
-            git clone --depth 1 https://github.com/ahmetdotsh/agy-usage.git $UsageDir
-            if ($LASTEXITCODE -ne 0) { Say '  ! 克隆失败，用量窗口将不可用，请手动安装：https://github.com/ahmetdotsh/agy-usage' 'Yellow' }
-        } else {
-            Say '  ! 本机无 git 且缺少 usage 插件（用量窗口将不可用）。手动安装：https://github.com/ahmetdotsh/agy-usage' 'Yellow'
-        }
-    }
+    if (-not (Test-Path (Join-Path $Arc 'usage\plugin.json'))) { throw "仓库不完整：缺少 usage\plugin.json" }
+    Say '[1/6] 安装 usage（用量）插件...'
+    New-Item -ItemType Directory -Force -Path $UsageDir | Out-Null
+    Copy-Item (Join-Path $Arc 'usage\*') $UsageDir -Recurse -Force
 }
 
-# ---------- 2. 部署魔改桌宠与 4 套皮肤 ----------
-Say '[2/6] 部署魔改桌宠与皮肤...'
+# ---------- 2. 部署魔改 antigravity-pet 插件完整目录（源码 + 预编译 exe + 全套皮肤） ----------
+Say '[2/6] 部署魔改 antigravity-pet 插件（完全体）...'
+if (-not (Test-Path (Join-Path $Arc 'pet\plugin.json'))) { throw "仓库不完整：缺少 pet\plugin.json" }
 if (-not (Test-Path $Arc\pet\app\AntigravityPet.cs)) { throw "仓库不完整：缺少 pet\app\AntigravityPet.cs" }
-New-Item -ItemType Directory -Force -Path $PetApp, $PetPets | Out-Null
-Copy-Item (Join-Path $Arc 'pet\app\AntigravityPet.cs') $PetApp -Force
-Copy-Item (Join-Path $Arc 'pet\app\AntigravityPet.exe') $PetApp -Force
-Copy-Item (Join-Path $Arc 'pet\pets\*') $PetPets -Recurse -Force
+if (-not (Test-Path (Join-Path $Arc 'pet\app\AntigravityPet.exe'))) { throw "仓库不完整：缺少 pet\app\AntigravityPet.exe（预编译产物）" }
+New-Item -ItemType Directory -Force -Path $PetPlugin | Out-Null
+Copy-Item (Join-Path $Arc 'pet\*') $PetPlugin -Recurse -Force
 
 # ---------- 3. 安装星夜猫娘 UI 主题 ----------
 Say '[3/6] 安装星夜猫娘 UI 主题...'
