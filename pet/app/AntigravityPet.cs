@@ -351,6 +351,33 @@ namespace AntigravityPet
         private double _dizzyLeftSec = 0.0;
         private double _dizzyAngle = 0.0;
 
+        // ================= 骑狗 60 FPS 分层骨骼系统 =================
+        private Grid _ridingRigGrid;              // 分层容器（与 _spriteImage 共享整体变换）
+        private readonly Dictionary<string, Image> _rigParts = new Dictionary<string, Image>();
+        private readonly Dictionary<string, RotateTransform> _rigRot = new Dictionary<string, RotateTransform>();
+        private readonly Dictionary<string, TranslateTransform> _rigTr = new Dictionary<string, TranslateTransform>();
+        private bool _rigActive = false;           // 骨骼模式开关（骑狗皮肤 + parts 存在）
+        private double _rigPhase = 0.0;            // 腿部摆动相位
+        private double _blinkTimer = 2.0;          // 眨眼倒计时
+        private double _blinkSec = 0.0;            // 眨眼持续时间
+        private double _pettingHappySec = 0.0;     // 摸头开心剩余时间
+        private double _zoomiesSec = 0.0;          // 撒欢剩余时间
+        private double _jellyAmp = 0.0;            // Q 弹果冻挤压振幅
+        private double _jellyPhase = 0.0;          // Q 弹果冻相位
+        private double _interactTextSec = 0.0;     // 互动临时台词剩余秒数
+        private string _interactText = null;       // 互动临时台词内容
+        private DateTime _lastPetSpeechAt = DateTime.MinValue;
+        private double _lastPetX = 0.0;            // 摸头追踪：上次鼠标 X
+        private double _petDistance = 0.0;         // 摸头累积移动距离
+        private int _petDirection = 0;             // 摸头方向（1 右 -1 左）
+        private int _petStrokeCount = 0;           // 摸头来回次数
+        private readonly List<TextBlock> _fxParticles = new List<TextBlock>();
+        private readonly List<double> _fxVel = new List<double>();
+        private readonly List<double> _fxLife = new List<double>();
+        private readonly List<double> _fxSway = new List<double>();
+        private readonly Random _fxRand = new Random();
+        private Canvas _fxCanvas;                  // 粒子特效层
+
         private readonly DispatcherTimer _animTimer;
         private readonly DispatcherTimer _behaviorTimer;
         private readonly DispatcherTimer _autoIdleTimer;
@@ -411,6 +438,9 @@ namespace AntigravityPet
         private Border _companionBubbleBorder;        // 伴生小宠云朵气泡
         private TextBlock _companionBubbleText;
         private StackPanel _companionBubblePanel;
+        private Ellipse _companionTailDot1;
+        private Ellipse _companionTailDot2;
+        private StackPanel _companionTailPanel;
         private ScaleTransform _companionFacingScale;  // 小宠随主宠转身翻转
         private RotateTransform _companionWagRotate;   // 摇尾身体轻摆（尾巴动画由皮肤自带尾巴+身体轻摆呈现）
         private string _availableUpdateVersion = "";
@@ -708,7 +738,8 @@ namespace AntigravityPet
                 Cursor = Cursors.Hand,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 0, 0, 6),
+                ClipToBounds = false
             };
             Grid.SetRow(_stageGrid, 1);
             _rootGrid.Children.Add(_stageGrid);
@@ -767,6 +798,13 @@ namespace AntigravityPet
             RenderOptions.SetBitmapScalingMode(_spriteImage, BitmapScalingMode.HighQuality);
             RenderOptions.SetEdgeMode(_spriteImage, EdgeMode.Unspecified);
             _stageGrid.Children.Add(_spriteImage);
+
+            // ============ 骑狗 60 FPS 分层骨骼容器（与 _spriteImage 共享整体变换） ============
+            BuildRidingRig(spriteTransforms);
+
+            // ============ 粒子特效层（最顶层，不拦截鼠标） ============
+            _fxCanvas = new Canvas { IsHitTestVisible = false };
+            _stageGrid.Children.Add(_fxCanvas);
 
             _fallbackLabel = new TextBlock
             {
@@ -904,7 +942,7 @@ namespace AntigravityPet
             SourceInitialized += OnSourceInitialized;
             Closing += OnWindowClosing;
 
-            _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
             _animTimer.Tick += OnAnimTick;
             _animTimer.Start();
 
@@ -1269,6 +1307,14 @@ namespace AntigravityPet
             _stageGrid.Height = Math.Round(BaseSpriteBox * _config.Scale);
             _spriteImage.Width = Math.Round(BaseSpriteBox * _config.Scale);
             _spriteImage.Height = Math.Round(BaseSpriteBox * _config.Scale);
+            // 骑狗骨骼层与主图保持一致尺寸（去掉负 Margin，避免挡住头顶气泡）
+            if (_ridingRigGrid != null)
+            {
+                double rigSize = Math.Round(BaseSpriteBox * _config.Scale);
+                _ridingRigGrid.Width = rigSize;
+                _ridingRigGrid.Height = rigSize;
+                _ridingRigGrid.Margin = new Thickness(0);
+            }
             _statusHalo.Width = Math.Round(132 * _config.Scale);
             _statusHalo.Height = Math.Round(132 * _config.Scale);
             _floorShadow.Width = Math.Round(74 * _config.Scale);
@@ -1650,6 +1696,8 @@ namespace AntigravityPet
             }
         }
 
+        private bool _isTransitioningSkin = false; // 骑狗/不骑狗过渡动画防重入
+
         private void SwitchSkin(string skinId)
         {
             string resolved = ResolveSkinAlias(skinId);
@@ -1658,6 +1706,38 @@ namespace AntigravityPet
             {
                 if (!EnsurePackLoaded(target)) return;
 
+                // 骑狗 <-> 不骑狗 过渡动画：跳跃 + 淡出切换 + 淡入
+                bool isRiding = (resolved == "starry-catgirl-riding");
+                bool wasRiding = (_currentPack != null && _currentPack.Id == "starry-catgirl-riding");
+                bool ridingTransition = (isRiding != wasRiding) &&
+                    (isRiding ? (resolved == "starry-catgirl-riding" && _currentPack != null) : (resolved == "starry-catgirl" || resolved == "starry-catgirl-sleepy"));
+                if (ridingTransition && !_isTransitioningSkin && _spriteImage != null)
+                {
+                    _isTransitioningSkin = true;
+                    try { StartTransient(TransientAction.Jump, 5); } catch { }
+                    var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1.0, 0.15, System.TimeSpan.FromMilliseconds(160));
+                    fadeOut.Completed += (s2, e2) =>
+                    {
+                        try
+                        {
+                            ApplySkinNow(target);
+                            var fadeIn = new System.Windows.Media.Animation.DoubleAnimation(0.15, 1.0, System.TimeSpan.FromMilliseconds(200));
+                            fadeIn.Completed += (s3, e3) => { _isTransitioningSkin = false; };
+                            _spriteImage.BeginAnimation(System.Windows.Controls.Image.OpacityProperty, fadeIn);
+                        }
+                        catch { _isTransitioningSkin = false; }
+                    };
+                    _spriteImage.BeginAnimation(System.Windows.Controls.Image.OpacityProperty, fadeOut);
+                    return;
+                }
+
+                ApplySkinNow(target);
+            }
+        }
+
+        private void ApplySkinNow(PetPack target)
+        {
+            {
                 if (_currentPack != null && !ReferenceEquals(_currentPack, target))
                 {
                     _spriteImage.Source = null;
@@ -1668,12 +1748,388 @@ namespace AntigravityPet
                 _config.Skin = _currentPack.Id;
                 _animFrame = 0;
                 _composedFrameCache.Clear();
-                _spriteImage.Visibility = Visibility.Visible;
-                _fallbackLabel.Visibility = Visibility.Collapsed;
+                UpdateRigActivation();
                 SaveConfig();
                 RebuildContextMenu();
                 RenderCurrentFrame();
             }
+        }
+
+        // ================= 骑狗 60 FPS 分层骨骼系统 =================
+
+        // 构建分层容器：tail -> 后腿 -> body -> 前腿 -> eyes_happy（共享整体变换）
+        private void BuildRidingRig(TransformGroup sharedTransforms)
+        {
+            _ridingRigGrid = new Grid
+            {
+                Width = Math.Round(BaseSpriteBox * _config.Scale),
+                Height = Math.Round(BaseSpriteBox * _config.Scale),
+                Margin = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                RenderTransformOrigin = new Point(0.5, 1.0),
+                RenderTransform = sharedTransforms,
+                Visibility = Visibility.Collapsed
+            };
+
+            // 层次：tail（最底） -> 四条腿（趴狗模式下为空透明图） -> body -> eyes_happy（原画级闭眼微笑）
+            AddRigPart("tail", new Point(0.78, 0.61));
+            AddRigPart("leg_fl", new Point(115.0 / 679.0, 815.0 / 961.0));
+            AddRigPart("leg_fr", new Point(258.0 / 679.0, 825.0 / 961.0));
+            AddRigPart("leg_bl", new Point(418.0 / 679.0, 818.0 / 961.0));
+            AddRigPart("leg_br", new Point(562.0 / 679.0, 810.0 / 961.0));
+            AddRigPart("body", new Point(0.5, 0.5));
+            AddRigPart("eyes_happy", new Point(0.5, 0.5));
+
+            _stageGrid.Children.Add(_ridingRigGrid);
+        }
+
+        private void AddRigPart(string name, Point origin)
+        {
+            var rotate = new RotateTransform(0);
+            var translate = new TranslateTransform(0, 0);
+            var tg = new TransformGroup();
+            tg.Children.Add(rotate);
+            tg.Children.Add(translate);
+            var img = new Image
+            {
+                Stretch = Stretch.Uniform,
+                SnapsToDevicePixels = false,
+                UseLayoutRounding = false,
+                RenderTransformOrigin = origin,
+                RenderTransform = tg,
+                IsHitTestVisible = false
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            _rigParts[name] = img;
+            _rigRot[name] = rotate;
+            _rigTr[name] = translate;
+            _ridingRigGrid.Children.Add(img);
+        }
+
+        // 骨骼模式激活判断：骑狗皮肤且 parts 目录存在则加载部件并接管渲染
+        private void UpdateRigActivation()
+        {
+            try
+            {
+                bool shouldRig = (_currentPack != null && _currentPack.Id == "starry-catgirl-riding");
+                string partsDir = null;
+                if (shouldRig && _currentPack != null)
+                {
+                    partsDir = System.IO.Path.Combine(_currentPack.FolderPath, "parts");
+                    if (!Directory.Exists(partsDir)) shouldRig = false;
+                }
+                if (shouldRig && !_rigActive)
+                {
+                    bool allLoaded = true;
+                    foreach (var kv in _rigParts)
+                    {
+                        string p = System.IO.Path.Combine(partsDir, kv.Key + ".png");
+                        if (!File.Exists(p)) { allLoaded = false; break; }
+                        kv.Value.Source = LoadFrozenBitmap(p);
+                    }
+                    if (allLoaded)
+                    {
+                        _rigActive = true;
+                        _rigPhase = 0;
+                        _spriteImage.Visibility = Visibility.Collapsed;
+                        _ridingRigGrid.Visibility = Visibility.Visible;
+                    }
+                }
+                else if (!shouldRig && _rigActive)
+                {
+                    _rigActive = false;
+                    foreach (var kv in _rigParts) kv.Value.Source = null;
+                    _ridingRigGrid.Visibility = Visibility.Collapsed;
+                    _spriteImage.Visibility = Visibility.Visible;
+                }
+                // 同步 eyes_happy 可见性默认隐藏
+                if (_rigParts.ContainsKey("eyes_happy")) _rigParts["eyes_happy"].Opacity = 0.0;
+            }
+            catch { }
+        }
+
+        // 60 FPS 骨骼驱动：四腿对角步态 + 尾巴摇摆 + 眨眼/笑眼 + 摸头/撒欢
+        private void UpdateRidingRig(double dt)
+        {
+            if (!_rigActive || _ridingRigGrid == null) return;
+
+            try
+            {
+                bool isRunning = (_state == PetState.Running || _state == PetState.BackgroundRunning);
+                bool isZoomies = _zoomiesSec > 0;
+                bool isHappy = _pettingHappySec > 0 || isZoomies;
+
+                // ---- 整体 Q 弹轻快颠簸 + 大尾巴猛摇 + 星光粒子（四腿与身体同步，零穿帮） ----
+                double bodyLift = 0.0;
+                double bodyPitch = 0.0;
+                if (isRunning || isZoomies)
+                {
+                    double speed = isZoomies ? 15.5 : 10.5;
+                    _rigPhase += dt * speed;
+                    double hop = Math.Abs(Math.Sin(_rigPhase));
+                    bodyLift = -hop * (isZoomies ? 8.5 : 5.5);
+                    bodyPitch = Math.Sin(_rigPhase) * (isZoomies ? 3.5 : 2.2);
+                    SetLeg("body", bodyPitch, bodyLift, 0.0);
+                    SetLeg("eyes_happy", bodyPitch, bodyLift, 0.0);
+                    SetLeg("leg_fl", bodyPitch, bodyLift, 0.0);
+                    SetLeg("leg_fr", bodyPitch, bodyLift, 0.0);
+                    SetLeg("leg_bl", bodyPitch, bodyLift, 0.0);
+                    SetLeg("leg_br", bodyPitch, bodyLift, 0.0);
+                }
+                else
+                {
+                    LerpLeg("leg_fl", dt); LerpLeg("leg_fr", dt);
+                    LerpLeg("leg_bl", dt); LerpLeg("leg_br", dt);
+                    LerpLeg("body", dt); LerpLeg("eyes_happy", dt);
+                }
+
+                // ---- 大尾巴：悠闲慢摇 / 奔跑与开心猛摇（随身体起伏） ----
+                double wagSpeed = isHappy ? 15.0 : (isRunning ? 12.0 : 3.2);
+                double wagAmp = isHappy ? 16.0 : (isRunning ? 12.0 : 6.0);
+                if (_rigRot.ContainsKey("tail"))
+                {
+                    double target = Math.Sin(_animTimeSec * wagSpeed) * wagAmp;
+                    _rigRot["tail"].Angle += (target - _rigRot["tail"].Angle) * Math.Min(1.0, dt * 10.0);
+                    if (_rigTr.ContainsKey("tail")) _rigTr["tail"].Y = bodyLift;
+                }
+
+                // ---- 奔跑时持续冒星光粒子 ----
+                if (isRunning && _fxRand.NextDouble() < dt * 4.5)
+                {
+                    SpawnFxParticle(_fxRand.Next(2) == 0 ? "✦" : "★",
+                        _fxRand.Next(2) == 0 ? Color.FromRgb(165, 180, 252) : Color.FromRgb(250, 204, 21));
+                }
+
+                // ---- 眼睛：原画级闭眼微笑贴片（自然眨眼 + 摸头/撒欢弯月笑眼） ----
+                if (!isHappy)
+                {
+                    _blinkTimer -= dt;
+                    if (_blinkTimer <= 0 && _blinkSec <= 0)
+                    {
+                        _blinkSec = 0.16;
+                        _blinkTimer = 2.5 + _fxRand.NextDouble() * 2.5;
+                    }
+                }
+                if (_blinkSec > 0) _blinkSec -= dt;
+                if (_rigParts.ContainsKey("eyes_happy"))
+                {
+                    double targetOpacity = (isHappy || _blinkSec > 0) ? 1.0 : 0.0;
+                    double speedLerp = _blinkSec > 0 ? 32.0 : 14.0;
+                    _rigParts["eyes_happy"].Opacity += (targetOpacity - _rigParts["eyes_happy"].Opacity) * Math.Min(1.0, dt * speedLerp);
+                }
+            }
+            catch { }
+        }
+
+        private void SetLeg(string name, double angleDeg, double liftPx, double shiftX = 0.0)
+        {
+            RotateTransform rot;
+            TranslateTransform tr;
+            if (!_rigRot.TryGetValue(name, out rot) || !_rigTr.TryGetValue(name, out tr)) return;
+            rot.Angle = angleDeg;
+            tr.X = shiftX;
+            tr.Y = liftPx;
+        }
+
+        private void LerpLeg(string name, double dt)
+        {
+            RotateTransform rot;
+            TranslateTransform tr;
+            if (!_rigRot.TryGetValue(name, out rot) || !_rigTr.TryGetValue(name, out tr)) return;
+            rot.Angle += (0.0 - rot.Angle) * Math.Min(1.0, dt * 6.0);
+            tr.X += (0.0 - tr.X) * Math.Min(1.0, dt * 6.0);
+            tr.Y += (0.0 - tr.Y) * Math.Min(1.0, dt * 6.0);
+        }
+
+        // ================= 粒子特效系统 =================
+
+        private void SpawnFxParticle(string symbol, Color color)
+        {
+            if (_fxCanvas == null || _fxParticles.Count >= 24) return;
+            var tb = new TextBlock
+            {
+                Text = symbol,
+                FontSize = 13 + _fxRand.NextDouble() * 8,
+                Foreground = new SolidColorBrush(Color.FromArgb(230, color.R, color.G, color.B)),
+                IsHitTestVisible = false
+            };
+            double x = 30 + _fxRand.NextDouble() * (BaseSpriteBox - 60);
+            double y = BaseSpriteBox * 0.55 + _fxRand.NextDouble() * 20;
+            Canvas.SetLeft(tb, x);
+            Canvas.SetTop(tb, y);
+            _fxCanvas.Children.Add(tb);
+            _fxParticles.Add(tb);
+            _fxVel.Add(-26 - _fxRand.NextDouble() * 18); // 上浮速度
+            _fxLife.Add(1.1 + _fxRand.NextDouble() * 0.5);
+            _fxSway.Add(_fxRand.NextDouble() * Math.PI * 2);
+        }
+
+        private void UpdateFxParticles(double dt)
+        {
+            if (_fxCanvas == null || _fxParticles.Count == 0) return;
+            for (int i = _fxParticles.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    double vy = _fxVel[i];
+                    double life = _fxLife[i] - dt;
+                    double sway = _fxSway[i] + dt * 3.0;
+                    if (life <= 0)
+                    {
+                        _fxCanvas.Children.Remove(_fxParticles[i]);
+                        _fxParticles.RemoveAt(i);
+                        _fxVel.RemoveAt(i);
+                        _fxLife.RemoveAt(i);
+                        _fxSway.RemoveAt(i);
+                        continue;
+                    }
+                    _fxLife[i] = life;
+                    _fxSway[i] = sway;
+                    var tb = _fxParticles[i];
+                    Canvas.SetTop(tb, Canvas.GetTop(tb) + vy * dt);
+                    Canvas.SetLeft(tb, Canvas.GetLeft(tb) + Math.Sin(sway) * 0.8);
+                    tb.Opacity = Math.Min(1.0, life / 0.5);
+                }
+                catch { }
+            }
+        }
+
+        // 通用 Q 弹果冻挤压效果
+        private void TriggerJelly(double amp)
+        {
+            _jellyAmp = Math.Max(_jellyAmp, amp);
+            _jellyPhase = 0.0;
+        }
+
+        // 互动临时台词（优先于普通空闲提示显示，倒计时结束自动恢复）
+        private void ShowInteractSpeech(string text, double sec = 2.4)
+        {
+            _interactText = text;
+            _interactTextSec = sec;
+            UpdateVisualState();
+        }
+
+        // 单击戳一戳
+        private void TriggerPoke()
+        {
+            TriggerJelly(0.18);
+            for (int i = 0; i < 3; i++)
+            {
+                SpawnFxParticle(i % 2 == 0 ? "✦" : "♪",
+                    i % 2 == 0 ? Color.FromRgb(196, 181, 253) : Color.FromRgb(251, 191, 36));
+            }
+            string[] lines = { "喵？叫我吗~", "别戳啦会痒的♪", "干嘛呀主人~", "在呢在呢✨" };
+            ShowInteractSpeech(lines[_fxRand.Next(lines.Length)], 2.2);
+        }
+
+        // 右键投喂小鱼干
+        private void TriggerFeed()
+        {
+            TriggerJelly(0.22);
+            _pettingHappySec = 3.0;
+            StartTransient(TransientAction.Jump, 5);
+            for (int i = 0; i < 8; i++)
+            {
+                SpawnFxParticle(i % 3 == 0 ? "🐟" : (i % 3 == 1 ? "♥" : "♪"),
+                    i % 3 == 1 ? Color.FromRgb(244, 114, 182) : Color.FromRgb(250, 204, 21));
+            }
+            ShowInteractSpeech(_rigActive ? "小鱼干和肉骨头都归我们啦♪" : "真香！谢谢主人♪", 2.8);
+        }
+
+        // 双击/右键撒欢玩耍
+        private void TriggerPlay()
+        {
+            _zoomiesSec = 2.8;
+            TriggerJelly(0.24);
+            StartTransient(TransientAction.Jump, 6);
+            for (int i = 0; i < 12; i++)
+            {
+                SpawnFxParticle(i % 4 == 0 ? "★" : (i % 4 == 1 ? "✦" : (i % 4 == 2 ? "♥" : "♪")),
+                    i % 4 == 0 ? Color.FromRgb(250, 204, 21) : (i % 4 == 1 ? Color.FromRgb(165, 180, 252) : Color.FromRgb(244, 114, 182)));
+            }
+            ShowInteractSpeech("冲鸭！接住啦✨", 2.6);
+        }
+
+        // 全形态互动状态与粒子驱动（每帧执行）
+        private void UpdateInteractEffects(double dt)
+        {
+            try
+            {
+                if (_pettingHappySec > 0)
+                {
+                    _pettingHappySec -= dt;
+                    if (_fxRand.NextDouble() < dt * 3.8)
+                    {
+                        SpawnFxParticle("♥", Color.FromRgb(244, 114, 182));
+                    }
+                }
+                if (_zoomiesSec > 0)
+                {
+                    _zoomiesSec -= dt;
+                    if (_fxRand.NextDouble() < dt * 6.5)
+                    {
+                        SpawnFxParticle(_fxRand.Next(2) == 0 ? "✦" : "★",
+                            _fxRand.Next(2) == 0 ? Color.FromRgb(165, 180, 252) : Color.FromRgb(250, 204, 21));
+                    }
+                }
+                if (_interactTextSec > 0)
+                {
+                    _interactTextSec -= dt;
+                    if (_interactTextSec <= 0)
+                    {
+                        _interactTextSec = 0;
+                        _interactText = null;
+                        UpdateVisualState();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // 摸头检测（全形态生效）：相对 _stageGrid 的上半部区域来回摩擦
+        private void HandlePettingMove(Point stagePos)
+        {
+            try
+            {
+                double maxW = Math.Max(60.0, _stageGrid.ActualWidth);
+                double maxH = Math.Max(60.0, _stageGrid.ActualHeight * 0.65);
+                if (stagePos.Y >= 0 && stagePos.Y <= maxH && stagePos.X >= 0 && stagePos.X <= maxW)
+                {
+                    double dx = stagePos.X - _lastPetX;
+                    if (Math.Abs(dx) > 0.8)
+                    {
+                        int dir = dx > 0 ? 1 : -1;
+                        if (dir != _petDirection && _petDirection != 0)
+                        {
+                            _petStrokeCount++;
+                            if (_petStrokeCount >= 2)
+                            {
+                                _pettingHappySec = 2.8;
+                                _petStrokeCount = 0;
+                                TriggerJelly(0.13);
+                                SpawnFxParticle("♥", Color.FromRgb(244, 114, 182));
+                                SpawnFxParticle("♥", Color.FromRgb(244, 114, 182));
+                                if ((DateTime.Now - _lastPetSpeechAt).TotalSeconds >= 2.5)
+                                {
+                                    _lastPetSpeechAt = DateTime.Now;
+                                    string[] petLines = { "喵呜~好舒服♪", "再摸摸头嘛♥", "呼噜呼噜~" };
+                                    ShowInteractSpeech(petLines[_fxRand.Next(petLines.Length)], 2.2);
+                                }
+                            }
+                        }
+                        _petDirection = dir;
+                    }
+                    _petDistance += Math.Abs(dx);
+                    _lastPetX = stagePos.X;
+                }
+                else
+                {
+                    _petDirection = 0;
+                    _petStrokeCount = 0;
+                }
+            }
+            catch { }
         }
 
         // ================= 随模型切换形象 + 思考强度表情 + 伴生牵绳小宠（模型感知系统） =================
@@ -1689,31 +2145,36 @@ namespace AntigravityPet
 
                 string model = DetectActiveModel();
                 if (string.IsNullOrEmpty(model)) return;
-                if (model == _lastDetectedModel) return;
+                bool modelChanged = (model != _lastDetectedModel);
                 _lastDetectedModel = model;
                 string m = model.ToLowerInvariant();
 
                 // 思考强度解析（叠加在 model 字符串上，如 gemini-4-neon-low / byom/glm-5.3-high）
-                string effort = "medium";
-                if (m.Contains("xhigh") || m.Contains("max")) effort = "max";
-                else if (m.Contains("high")) effort = "high";
-                else if (m.Contains("medium") || m.Contains("mid")) effort = "medium";
-                else if (m.Contains("low")) effort = "low";
-                ApplyEffortLevel(effort);
+                if (modelChanged)
+                {
+                    string effort = "medium";
+                    if (m.Contains("xhigh") || m.Contains("max")) effort = "max";
+                    else if (m.Contains("high")) effort = "high";
+                    else if (m.Contains("medium") || m.Contains("mid")) effort = "medium";
+                    else if (m.Contains("low")) effort = "low";
+                    ApplyEffortLevel(effort);
+                }
 
                 bool isExecutor = m.Contains("glm") || m.Contains("5.3") || m.Contains("helium");
-                if (isExecutor)
+                bool isRunningNow = (_state == PetState.Running || _state == PetState.BackgroundRunning);
+                if (isExecutor && isRunningNow)
                 {
                     _executorSeenAtUtc = nowUtc;
-                    string companionSkin = m.Contains("glm") || m.Contains("5.3") ? "starry-puppy" : "starry-kitten";
-                    // 主宠物形象不变；召唤/切换伴生小宠
-                    if (_companionSkin != companionSkin) ShowCompanion(companionSkin);
+                    // 执行器形态：主宠切换为“骑狗”合体皮肤（猫娘骑在狗子背上）
+                    if (_config.Skin != "starry-catgirl-riding") SwitchSkin("starry-catgirl-riding");
+                    // 狗子头顶云朵对话框：复用伴生窗口，隐藏独立小宠本体与牵引绳
+                    if (_companionSkin != "starry-puppy") ShowCompanion("starry-puppy");
                 }
                 else if (_config.AutoSwitchByModel)
                 {
-                    // 其它所有模型统一用星夜猫娘（深夜版也保留）；小宠延迟 6 秒收起防频繁闪烁
+                    // 其它模型或未在执行：切回星夜猫娘本体；气泡/小宠延迟 2 秒收起防频繁闪烁
                     if (_config.Skin != "starry-catgirl" && _config.Skin != "starry-catgirl-sleepy") SwitchSkin("starry-catgirl");
-                    if (_companionSkin.Length > 0 && (nowUtc - _executorSeenAtUtc).TotalSeconds > 6) HideCompanion();
+                    if (_companionSkin.Length > 0 && (nowUtc - _executorSeenAtUtc).TotalSeconds > 2) HideCompanion();
                 }
             }
             catch { }
@@ -1880,6 +2341,9 @@ namespace AntigravityPet
                 var compBubbleTail = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
                 compBubbleTail.Children.Add(bubbleTail1);
                 compBubbleTail.Children.Add(bubbleTail2);
+                _companionTailDot1 = bubbleTail1;
+                _companionTailDot2 = bubbleTail2;
+                _companionTailPanel = compBubbleTail;
                 _companionBubblePanel = new StackPanel { Orientation = Orientation.Vertical, IsHitTestVisible = false };
                 _companionBubblePanel.Children.Add(_companionBubbleBorder);
                 _companionBubblePanel.Children.Add(compBubbleTail);
@@ -1975,6 +2439,73 @@ namespace AntigravityPet
 
                 double cw = _companionWindow.Width, chh = _companionWindow.Height;
 
+                // 骑狗形态：主宠已是“猫娘骑狗”合体图，伴生窗口仅作狗子头顶云朵对话框载体
+                bool ridingMode = (_config.Skin == "starry-catgirl-riding");
+                if (ridingMode)
+                {
+                    // 隐藏独立小宠本体与牵引绳（狗子已在主宠图里）
+                    if (_companionImage != null) _companionImage.Visibility = Visibility.Collapsed;
+                    if (_leashPath != null && _leashPath.Visibility != Visibility.Collapsed) _leashPath.Visibility = Visibility.Collapsed;
+
+                    // 对话框窗口定位：狗头在合体图左下（未翻转时）；翻转时在右下。置于狗头上方，不遮挡猫娘头顶主气泡
+                    double rideMainCx = Left + Width / 2.0;
+                    double dogHeadX = _flipX ? (rideMainCx + 58.0 * _config.Scale) : (rideMainCx - 58.0 * _config.Scale);
+                    double dogHeadY = Top + Height - 84.0 * _config.Scale;
+                    if (_companionTailPanel != null && _companionTailDot1 != null && _companionTailDot2 != null)
+                    {
+                        if (_flipX)
+                        {
+                            // 朝右：狗头在右，云朵在右上方，小圆点朝左下指向狗头
+                            _companionTailPanel.HorizontalAlignment = HorizontalAlignment.Left;
+                            _companionTailDot1.Margin = new Thickness(18, 2, 0, 0);
+                            _companionTailDot2.Margin = new Thickness(10, 1, 0, 1);
+                        }
+                        else
+                        {
+                            // 朝左：狗头在左，云朵在左上方，小圆点朝右下指向狗头
+                            _companionTailPanel.HorizontalAlignment = HorizontalAlignment.Right;
+                            _companionTailDot1.Margin = new Thickness(0, 2, 18, 0);
+                            _companionTailDot2.Margin = new Thickness(0, 1, 10, 1);
+                        }
+                    }
+                    double targetTopR = Math.Max(2.0, dogHeadY - chh);
+                    double targetLeftR = dogHeadX - cw / 2.0;
+                    double kR = 0.35;
+                    _companionWindow.Left += (targetLeftR - _companionWindow.Left) * kR;
+                    _companionWindow.Top += (targetTopR - _companionWindow.Top) * kR;
+
+                    // 云朵气泡居中显示：仅执行器正在运行时显示，文案为“xxx 执行中”
+                    if (_companionBubblePanel != null && _companionBubbleText != null)
+                    {
+                        bool isRunning = (_state == PetState.Running || _state == PetState.BackgroundRunning);
+                        if (!isRunning)
+                        {
+                            // 没执行时狗子头顶不显示任何文字
+                            _companionBubblePanel.Visibility = Visibility.Collapsed;
+                        }
+                        else
+                        {
+                            _companionBubblePanel.Visibility = Visibility.Visible;
+                            string lm = (_lastDetectedModel ?? "").ToLowerInvariant();
+                            string txt;
+                            if (lm.Contains("glm") || lm.Contains("5.3")) txt = T("GLM-5.3 执行中", "GLM-5.3 Running");
+                            else if (lm.Contains("helium")) txt = T("Helium 执行中", "Helium Running");
+                            else txt = T("执行器运行中", "Executor Running");
+                            if (_companionBubbleText.Text != txt) _companionBubbleText.Text = txt;
+                            _companionBubblePanel.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+                            double bw = _companionBubblePanel.DesiredSize.Width;
+                            double bh = _companionBubblePanel.DesiredSize.Height;
+                            Canvas.SetLeft(_companionBubblePanel, Math.Max(2, (cw - bw) / 2.0));
+                            Canvas.SetTop(_companionBubblePanel, Math.Max(2, chh - bh - 2));
+                        }
+                    }
+                    return;
+                }
+
+                // 非骑狗形态：恢复独立小宠本体与牵引绳
+                if (_companionImage != null && _companionImage.Visibility != Visibility.Visible) _companionImage.Visibility = Visibility.Visible;
+                if (_leashPath != null && _leashPath.Visibility != Visibility.Visible) _leashPath.Visibility = Visibility.Visible;
+
                 // 主宠手部锚点（身体中心偏外 24px、离地 58px）
                 double mainCx = Left + Width / 2.0;
                 double mainHandX = leftSide ? (mainCx - 24.0 * _config.Scale) : (mainCx + 24.0 * _config.Scale);
@@ -2015,28 +2546,30 @@ namespace AntigravityPet
                     _leashPath.Data = geo;
                 }
 
-                // 小宠头顶云朵气泡：显示执行器正在做什么
+                // 小宠头顶云朵气泡：仅执行器正在运行时显示“xxx 执行中”
                 if (_companionBubblePanel != null && _companionBubbleText != null)
                 {
-                    string txt = "";
-                    try
+                    bool isRunning2 = (_state == PetState.Running || _state == PetState.BackgroundRunning);
+                    if (!isRunning2)
                     {
-                        if (_bubbleText != null && !string.IsNullOrWhiteSpace(_bubbleText.Text))
-                        {
-                            string bt = _bubbleText.Text;
-                            if (!bt.Contains("正在思考") && !bt.Contains("Thinking")) txt = bt;
-                        }
+                        _companionBubblePanel.Visibility = Visibility.Collapsed;
                     }
-                    catch { }
-                    if (string.IsNullOrEmpty(txt))
-                        txt = _companionSkin == "starry-puppy" ? T("GLM-5.3 执行中", "GLM-5.3 Running") : T("Helium 执行中", "Helium Running");
-                    if (_companionBubbleText.Text != txt) _companionBubbleText.Text = txt;
+                    else
+                    {
+                        _companionBubblePanel.Visibility = Visibility.Visible;
+                        string lm2 = (_lastDetectedModel ?? "").ToLowerInvariant();
+                        string txt;
+                        if (lm2.Contains("glm") || lm2.Contains("5.3")) txt = T("GLM-5.3 执行中", "GLM-5.3 Running");
+                        else if (lm2.Contains("helium")) txt = T("Helium 执行中", "Helium Running");
+                        else txt = T("执行器运行中", "Executor Running");
+                        if (_companionBubbleText.Text != txt) _companionBubbleText.Text = txt;
                     _companionBubblePanel.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
                     double bw = _companionBubblePanel.DesiredSize.Width;
                     double bubbleX = Math.Max(2, Math.Min(cw - bw - 2, petX + 41.0 - bw / 2.0));
                     double bubbleY = Math.Max(2, petY - 38.0);
                     Canvas.SetLeft(_companionBubblePanel, bubbleX);
                     Canvas.SetTop(_companionBubblePanel, bubbleY);
+                    }
                 }
             }
             catch { }
@@ -2134,6 +2667,7 @@ namespace AntigravityPet
                 if (_transient == TransientAction.Walk) CancelWalk();
                 if (_rng.Next(0, 2) == 0) StartTransient(TransientAction.Jump, 5);
                 else StartTransient(TransientAction.Wave, 8);
+                TriggerPoke();
             };
 
             Stylus.SetIsPressAndHoldEnabled(_stageGrid, false);
@@ -2151,6 +2685,11 @@ namespace AntigravityPet
 
             _stageGrid.MouseMove += (s, e) =>
             {
+                // 摸头检测（全形态生效）：鼠标在宠物上半部来回摩擦触发开心
+                if (!_isDragging)
+                {
+                    HandlePettingMove(e.GetPosition(_stageGrid));
+                }
                 if (!_isDragging || _activeTouchId != -1) return;
                 UpdateDrag(GetCursorLogicalPos(e), 4.0);
             };
@@ -2261,8 +2800,10 @@ namespace AntigravityPet
             {
                 _isDoubleClickGesture = false;
                 _singleClickTimer.Stop();
-                StartTransient(TransientAction.Wave, 6);
+                // 双击：既触发撒欢，又照常唤醒 Antigravity 对话窗口
+                TriggerPlay();
                 OpenAntigravityConversation(null, null);
+                return;
             }
             else
             {
@@ -2949,6 +3490,20 @@ namespace AntigravityPet
                 }
             }
 
+            if (_zoomiesSec > 0 && !isDockedCompact && !(_isDragging && _movedDuringDrag))
+            {
+                double zp = _animTimeSec * 16.0;
+                targetY += -Math.Abs(Math.Sin(zp)) * (9.0 * _config.Scale);
+                targetRot += Math.Sin(zp) * 6.0;
+            }
+            if (_jellyAmp > 0.002)
+            {
+                double j = Math.Sin(_jellyPhase) * _jellyAmp;
+                targetScaleX *= (1.0 + j);
+                targetScaleY *= (1.0 - j);
+                _jellyAmp *= 0.90;
+                _jellyPhase += dt * 24.0;
+            }
             double lerp = isTypingNow ? 0.58 : 0.35;
             _animScale.ScaleX += (targetScaleX - _animScale.ScaleX) * lerp;
             _animScale.ScaleY += (targetScaleY - _animScale.ScaleY) * lerp;
@@ -3033,11 +3588,14 @@ namespace AntigravityPet
                 _dragScale.ScaleY += (1.0 - _dragScale.ScaleY) * 0.35;
             }
 
-            UpdateProceduralAnimation(0.04);
+            UpdateProceduralAnimation(0.016);
+
+            // 全形态互动效果 + 骑狗 60 FPS 骨骼驱动 + 粒子特效更新（每帧执行）
+            try { UpdateInteractEffects(0.016); UpdateRidingRig(0.016); UpdateFxParticles(0.016); } catch { }
 
             double frameInterval = (_isDragging && _movedDuringDrag) ? 0.09
                 : ((_state == PetState.Idle && _transient == TransientAction.None) ? 0.22 : 0.14);
-            _animTickAcc += 0.04;
+            _animTickAcc += 0.016;
             if (_animTickAcc >= frameInterval)
             {
                 _animTickAcc = 0;
@@ -3056,6 +3614,11 @@ namespace AntigravityPet
             }
             else if (_state == PetState.Idle && _transient == TransientAction.None && _config.EyeFollow)
             {
+                RenderCurrentFrame();
+            }
+            else if (_rigActive)
+            {
+                // 骨骼模式下序列帧不轮播，但仍需状态切换时重绘
                 RenderCurrentFrame();
             }
 
@@ -3110,7 +3673,9 @@ namespace AntigravityPet
 
             switch (_state)
             {
-                case PetState.Running: SetRowFrame(7); break;
+                case PetState.Running:
+                    SetRowFrame((_currentPack.Id == "starry-catgirl" || _currentPack.Id == "starry-catgirl-sleepy") ? 0 : 7);
+                    break;
                 case PetState.BackgroundRunning: SetRowFrame(0); break;
                 case PetState.NeedsInput: SetRowFrame(6); break;
                 case PetState.Blocked: SetRowFrame(5); break;
@@ -3341,7 +3906,7 @@ namespace AntigravityPet
             RecomputeEffectiveState();
 
             if (_config.SoundAlert && !isPreview && newState != prevState &&
-                (newState == PetState.Ready || newState == PetState.NeedsInput || newState == PetState.Blocked))
+                (newState == PetState.Ready || newState == PetState.NeedsInput))
             {
                 PlayPetSound(StateToApiString(newState));
             }
@@ -5155,34 +5720,11 @@ namespace AntigravityPet
                 return;
             }
 
-            // 贴边收起观察态：将聊天框直接精简为高对比度像素状态色块
+            // 贴边收起观察态：气泡靠屏幕内侧显示，保留文字不裁切（不再精简为无字色块）
             bool isDockedCompact = !string.IsNullOrEmpty(_dockSide) && !_dockPeekOut && !_fullscreenPeekActive && !_bubbleExpanded;
             if (isDockedCompact)
             {
-                _bubbleHost.HorizontalAlignment = HorizontalAlignment.Center;
-                _stackBack1.Visibility = Visibility.Collapsed;
-                _stackBack2.Visibility = Visibility.Collapsed;
-                _expandedStackPanel.Visibility = Visibility.Collapsed;
-                _bubbleText.Visibility = Visibility.Collapsed;
-                bool showBlock = (_state != PetState.Idle) && (_config.BubbleMode != "alerts" || isAlert);
-                if (!showBlock)
-                {
-                    _bubbleBorder.Visibility = Visibility.Hidden;
-                }
-                else
-                {
-                    _bubbleBorder.Width = Math.Round(34 * _config.Scale);
-                    _bubbleBorder.Height = Math.Round(14 * _config.Scale);
-                    _bubbleBorder.Padding = new Thickness(0);
-                    _bubbleBorder.Background = new SolidColorBrush(badgeBg);
-                    _bubbleBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-                    _bubbleBorder.Margin = (_dockSide == "right")
-                        ? new Thickness(0, 0, Math.Round(58 * _config.Scale), 0)
-                        : new Thickness(Math.Round(58 * _config.Scale), 0, 0, 0);
-                    _bubbleBorder.Visibility = Visibility.Visible;
-                }
-                SetWindowSizeKeepingAnchor(baseW, _baseWindowHeight);
-                return;
+                _bubbleHost.HorizontalAlignment = (_dockSide == "right") ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             }
 
             if (IsDetailedStyle())
@@ -5317,6 +5859,11 @@ namespace AntigravityPet
             string msg = string.IsNullOrWhiteSpace(_statusMessage) ? defaultMsg : LocalizeBubbleMessage(_statusMessage);
             bool shouldShowBubble = !string.IsNullOrEmpty(msg) &&
                 (_config.BubbleMode == "always" || (_config.BubbleMode == "alerts" && isAlert));
+            if (_interactTextSec > 0 && !string.IsNullOrEmpty(_interactText))
+            {
+                msg = _interactText;
+                shouldShowBubble = true;
+            }
 
             double maxSimpleTextW = Math.Round(300 * _config.Scale);
             _bubbleText.MaxWidth = maxSimpleTextW;
@@ -5680,6 +6227,9 @@ namespace AntigravityPet
 
             string stateLabel = "● " + StateToFriendlyLabel(_state);
             menu.Items.Add(new MenuItem { Header = stateLabel, IsEnabled = false });
+            menu.Items.Add(MakeMenuItem(T("🐟 投喂小鱼干", "🐟 Feed Fish"), () => TriggerFeed()));
+            menu.Items.Add(MakeMenuItem(T("🎾 一起玩耍", "🎾 Play Together"), () => TriggerPlay()));
+            menu.Items.Add(new Separator());
             int bgCount = _tasks.Values.Count(t => t.State == PetState.BackgroundRunning);
             if (bgCount > 0)
             {
@@ -5910,7 +6460,7 @@ namespace AntigravityPet
             sumGrid.Children.Add(cellSaved);
             var sumSep = new Border { Height = 1, Background = new SolidColorBrush(Color.FromRgb(42, 39, 76)), Margin = new Thickness(0, 12, 0, 12) };
             var sumBlock = new StackPanel();
-            sumBlock.Children.Add(new TextBlock { Text = T("当前会话汇总", "Current session"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(200, 195, 230)) });
+            sumBlock.Children.Add(new TextBlock { Text = T("今日 · 当前会话汇总", "Today · Current session"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(200, 195, 230)) });
             sumBlock.Children.Add(sumGrid);
             sumBlock.Children.Add(sumSep);
             Grid.SetRow(sumBlock, 1);
@@ -5976,11 +6526,28 @@ namespace AntigravityPet
                     _usageListPanel.Children.Add(new TextBlock { Text = T("加载中…", "Loading…"), FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(124, 118, 168)), Margin = new Thickness(4, 10, 0, 0) });
                 }
             }));
+            // 获取真正当前活跃的会话 ID（UI 线程上读取，避免后台线程访问）
+            string targetConvId = (!string.IsNullOrWhiteSpace(_activeConversationId) && !_activeConversationId.Equals("default", StringComparison.OrdinalIgnoreCase))
+                ? _activeConversationId
+                : ((!string.IsNullOrWhiteSpace(_lastConversationId) && !_lastConversationId.Equals("default", StringComparison.OrdinalIgnoreCase))
+                    ? _lastConversationId
+                    : "");
+            string targetTitle = "";
+            if (!string.IsNullOrWhiteSpace(targetConvId))
+            {
+                TaskItem activeTask;
+                if (_tasks.TryGetValue(targetConvId, out activeTask))
+                {
+                    if (!string.IsNullOrWhiteSpace(activeTask.ParentConversationId))
+                        targetConvId = activeTask.ParentConversationId;
+                    targetTitle = activeTask.Title ?? "";
+                }
+            }
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string json = null;
                 string err = null;
-                try { json = RunNodeUsageQuery(); }
+                try { json = RunNodeUsageQuery(targetConvId, targetTitle); }
                 catch (Exception ex) { err = ex.Message; }
                 Dictionary<string, object> data = null;
                 if (!string.IsNullOrEmpty(json))
@@ -6019,7 +6586,7 @@ namespace AntigravityPet
             });
         }
 
-        private static string RunNodeUsageQuery()
+        private static string RunNodeUsageQuery(string targetConvId, string targetTitle)
         {
             string modulePath = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -6027,12 +6594,14 @@ namespace AntigravityPet
             if (!File.Exists(modulePath)) throw new FileNotFoundException("usage_reader.mjs not found");
             string fileUrl = new Uri(modulePath).AbsoluteUri;
             string script = "import('" + fileUrl + "').then(m=>{"
-                + "const all=m.queryUsage({period:'30d',scope:'all'});"
-                + "let cid='';let title='';"
+                + "const all=m.queryUsage({period:'today',scope:'all'});"
                 + "const ss=(all.breakdown&&all.breakdown.sessions)||[];"
-                + "for(let i=0;i<ss.length;i++){if(!cid){cid=ss[i].sessionId||'';title=ss[i].title||'';}}"
-                + "const r=m.queryUsage({period:'30d',scope:'current',currentConversationId:cid});"
-                + "r.currentConversationTitle=title;console.log(JSON.stringify(r))})";
+                + "let cid=process.env.PET_CONV_ID||'';"
+                + "let title=process.env.PET_CONV_TITLE||'';"
+                + "if(cid){const hit=ss.find(s=>s.sessionId===cid);if(hit&&hit.title)title=hit.title;}"
+                + "else{let best=null;for(const s of ss){if(!best||(s.lastTimestampMs||0)>(best.lastTimestampMs||0))best=s;}if(best){cid=best.sessionId||'';if(best.title)title=best.title;}}"
+                + "const r=m.queryUsage({period:'today',scope:'current',currentConversationId:cid});"
+                + "r.currentConversationTitle=title||cid;console.log(JSON.stringify(r))})";
             var psi = new ProcessStartInfo
             {
                 FileName = "node",
@@ -6042,6 +6611,8 @@ namespace AntigravityPet
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            psi.EnvironmentVariables["PET_CONV_ID"] = targetConvId ?? "";
+            psi.EnvironmentVariables["PET_CONV_TITLE"] = targetTitle ?? "";
             using (var p = Process.Start(psi))
             {
                 var errSb = new StringBuilder();
@@ -6965,8 +7536,7 @@ namespace AntigravityPet
                         else if (action == "companion")
                         {
                             string cv = (val ?? "").Trim().ToLowerInvariant();
-                            if (cv == "puppy") ShowCompanion("starry-puppy");
-                            else if (cv == "kitten") ShowCompanion("starry-kitten");
+                            if (cv == "puppy" || cv == "kitten") ShowCompanion("starry-puppy");
                             else if (cv == "none") HideCompanion();
                         }
                         else if (action == "hideonfullscreen")
